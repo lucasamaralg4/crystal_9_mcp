@@ -1,0 +1,19 @@
+# Build outputs
+bin/
+obj/
+out/
+
+# IDE / User files
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln.docstates
+
+# Logs & temporary files
+*.log
+*.bak
+*.tmp
+
+# Keep pre-generated COM Interop DLLs in lib/
+!lib/*.dll

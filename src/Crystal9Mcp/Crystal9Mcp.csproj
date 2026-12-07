@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Crystal9Mcp - Servidor MCP (STDIO/JSON-RPC) para Crystal Reports 9 via RDC/COM.
+
+    OBRIGATORIO x86: craxdrt9.dll / craxddrt9.dll sao COM in-process estritamente 32-bit.
+    Um processo x64 falha com 0x80040154 (REGDB_E_CLASSNOTREG) ao instanciar o Application.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>Crystal9Mcp</AssemblyName>
+    <RootNamespace>Crystal9Mcp</RootNamespace>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.0</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- MCP fala JSON-RPC no stdout: nenhum logo/banner pode poluir o canal -->
+    <NoLogo>true</NoLogo>
+
+    <!--
+      Seletor da TypeLib do RDC 9. Ambas expoem superficie de API IDENTICA
+      (verificado por diff do TlbImp), entao o codigo usa um alias 'using CR = ...'.
+        CRAXDRT  -> craxdrt9.dll  (ActiveX Designer Run Time Library)      [padrao]
+        CRAXDDRT -> craxddrt9.dll (ActiveX Designer Design and Run Time)   [fallback]
+      Use CRAXDDRT se SaveAs/edicao de layout falhar por licenca em runtime:
+        dotnet build -c Release -p:CrystalLib=CRAXDDRT
+    -->
+    <CrystalLib Condition="'$(CrystalLib)' == ''">CRAXDRT</CrystalLib>
+    <DefineConstants Condition="'$(CrystalLib)' == 'CRAXDDRT'">$(DefineConstants);CR_USE_CRAXDDRT</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- Targeting pack do 4.8 nao esta instalado nesta maquina; vem via NuGet. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!--
+    Interop COM.
+
+    Opcao A (usada aqui, deterministica): interops pre-gerados com TlbImp /machine:X86.
+      Regenerar com  tools\regen-interop.ps1  ou manualmente:
+        "%ProgramFiles(x86)%\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8 Tools\TlbImp.exe" ^
+          "%ProgramFiles(x86)%\Crystal Decisions\Report Designer Component\craxdrt9.dll" ^
+          /out:lib\Interop.CRAXDRT.dll /namespace:CRAXDRT /machine:X86
+
+    Opcao B (COMReference, resolve pela TypeLib registrada). Equivalente declarativo:
+        <COMReference Include="CRAXDRT">
+          <Guid>{AF376990-6120-4E28-96DD-63FD2DC27B7A}</Guid>
+          <VersionMajor>9</VersionMajor> <VersionMinor>0</VersionMinor>
+          <WrapperTool>tlbimp</WrapperTool> <Isolated>false</Isolated>
+          <EmbedInteropTypes>false</EmbedInteropTypes>
+        </COMReference>
+      GUID da alternativa craxddrt9.dll: {2B78E590-E7D0-49BF-8F16-CFD6324DB307}
+      COMReference exige MSBuild completo (VS); 'dotnet build' nem sempre carrega a
+      task ResolveComReference para net48 - por isso o padrao e a Opcao A.
+  -->
+  <ItemGroup>
+    <Reference Include="Interop.CRAXDRT" Condition="'$(CrystalLib)' == 'CRAXDRT'">
+      <HintPath>$(MSBuildThisFileDirectory)..\..\lib\Interop.CRAXDRT.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Interop.CRAXDDRT" Condition="'$(CrystalLib)' == 'CRAXDDRT'">
+      <HintPath>$(MSBuildThisFileDirectory)..\..\lib\Interop.CRAXDDRT.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+      <Private>true</Private>
+    </Reference>
+    <!-- stdole: exigido pelas assinaturas Font (IFontDisp) do RDC. Nao esta na GAC aqui. -->
+    <Reference Include="stdole">
+      <HintPath>$(MSBuildThisFileDirectory)..\..\lib\stdole.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Configuration" />
+  </ItemGroup>
+
+</Project>
